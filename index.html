@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PINK TANKS — Playtest 0.4</title>
+<style>
+:root{--bg:#10131d;--panel:#1c2231;--pink:#ff4fa3;--cream:#fff0d0;--muted:#a9b2c7}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--cream);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;overflow:hidden;touch-action:none}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:980px;margin:auto;padding:10px;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{font-weight:1000;letter-spacing:2px;color:var(--pink);font-size:clamp(18px,4vw,27px);text-shadow:3px 3px #70254d}
+.sub{font-size:10px;color:var(--muted);letter-spacing:1px}
+.stats{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.stat{background:var(--panel);border:2px solid #394258;padding:6px 9px;border-radius:7px;font-size:12px}
+#stage{position:relative;flex:1;min-height:180px;background:#080b12;border:3px solid #4b5368;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+#overlay{position:absolute;inset:0;background:#080b12dd;display:flex;align-items:center;justify-content:center;padding:15px;text-align:center}
+.dialog{max-width:480px;background:#1b2232;border:3px solid var(--pink);padding:20px;border-radius:10px;box-shadow:8px 8px #080b12}
+h1{margin:0 0 8px;color:var(--pink);font-size:clamp(25px,6vw,42px);letter-spacing:2px}
+p{color:#d5d9e5;line-height:1.45;font-size:13px}
+button{font:inherit;color:var(--cream);background:#30394d;border:2px solid #626e88;border-radius:7px;padding:10px 13px;font-weight:bold}
+button.primary{background:var(--pink);color:#240d1b;border-color:#ffb1d5}
+button:active{transform:translateY(2px)}
+#bottom{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.controls{width:126px;height:126px;position:relative;touch-action:none;flex:none;border-radius:50%;background:radial-gradient(circle,#30394d 0 28%,#20283a 29% 68%,#141b29 69%);border:3px solid #626e88;box-shadow:inset 0 0 0 2px #111827;display:flex;align-items:center;justify-content:center}
+#stick{width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#ff9bc8,#b82f76);border:3px solid #ffd3e6;box-shadow:0 4px 12px #0009;pointer-events:none;transform:translate(0,0)}
+.actions{display:flex;gap:14px;align-items:center;position:relative}
+#fire,#super{width:76px;height:76px;border-radius:50%;font-size:12px;line-height:1.2;touch-action:none;box-shadow:0 4px 0 #111827;flex:none}
+#fire{width:88px;height:88px;background:#a82d70;border:4px solid #ff8ac2;font-size:15px}#super{display:none;width:62px;height:62px;background:#7252b8;border:3px solid #c8b3ff;color:white;font-size:10px;order:-1}
+#super:disabled{display:none}
+@media(max-width:420px){#app{padding:6px;gap:6px}.stat{padding:4px 6px;font-size:10px}.controls{width:112px;height:112px}#fire{width:82px;height:82px}#super{width:58px;height:58px}.actions{gap:12px}.hint{display:none}}
+.hint{font-size:10px;color:var(--muted);text-align:right;line-height:1.5}
+#upgradeChoices{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.choice{min-width:125px;max-width:170px;flex:1;text-align:left;background:#2b3449;border-color:#ff78b8}
+.choice b{display:block;color:#ff8ac2;margin-bottom:5px}
+@media(min-width:700px){#bottom{justify-content:center;gap:100px}.controls{transform:scale(1.1)}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><div class="logo">PINK TANKS</div><div class="sub">ARCADE ROGUELITE • PLAYTEST BUILD 0.4</div></div>
+<div class="stats"><div class="stat">СЕКТОР <b id="sector">1</b></div><div class="stat">ВОЛНА <b id="wave">1</b></div><div class="stat">ЖИЗНИ <b id="hp">♥♥♥</b></div><div class="stat">БАЗА <b id="basehp">3</b></div><div class="stat">МОНЕТЫ <b id="coins">0</b></div><div class="stat">СЧЁТ <b id="score">0</b></div><div class="stat">ЗАДАНИЕ <b id="mission">0/5</b></div></div></header>
+<div id="stage"><canvas id="game" width="480" height="576"></canvas><div id="overlay"><div class="dialog" id="dialog">
+<h1>PINK TANKS</h1><p><b>КАМПАНИЯ: ОПЕРАЦИЯ «РОЗОВЫЙ ЩИТ»</b><br>Прорывайся через 10 волн каждого сектора. Уничтожай вражеский штаб, защищай свою базу, собирай детали и усиливай танк. Каждая 5-я волна — командир-босс.</p>
+<p><b>Управление:</b> джойстик слева, большой «ОГОНЬ» справа. Уничтожь 3 танка — откроется суперснаряд. Уничтожь 5 за волну — получишь защитный щит.</p><button class="primary" id="start">НАЧАТЬ БОЙ</button>
+</div></div></div>
+<div id="bottom">
+<div class="controls" id="stickArea" aria-label="Джойстик движения"><div id="stick"></div></div>
+<div class="actions"><button id="super">СУПЕР<br><b id="superCount">×3</b></button><button id="fire">ОГОНЬ<br>●</button><div class="hint">ДВИЖЕНИЕ — СЛЕВА<br>ОГОНЬ И СУПЕР — СПРАВА<br>ESC — ПАУЗА</div></div>
+</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=20,H=24,T=24; // 480 x 576
+const el=id=>document.getElementById(id);
+let playerDamage=1,baseHp=3,sector=1,runScrap=0,aiTick=0,missionKills=0,superUnlocked=false,missionBoostClaimed=false,shieldTimer=0;
+let permanent={armor:0,damage:0,speed:0,scrap:0};
+try{permanent=Object.assign(permanent,JSON.parse(localStorage.getItem("pinkTanksMeta")||"{}"))}catch(e){}
+let map=[],player,enemies=[],bullets=[],pickups=[],particles=[],wave=1,coins=0,score=0,hp=3,playing=false,paused=false,upgrade=false,last=0,spawned=0,kills=0,fireCd=0,moveDir=null,fireHeld=false,invuln=0,speedBonus=0,fireRate=0.28,shake=0,superAmmo=3,stickPointer=null;
+const keys={};
+const colors={bg:'#151d26',grass:'#253b32',brick:'#b85b4c',brickHi:'#e28b68',steel:'#8e9bb0',pink:'#ff4fa3',gold:'#ffd166'};
+function resetMap(){
+ map=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{
+  if(x===0||y===0||x===W-1||y===H-1)return 2;
+  if((x===(wave%3===0?6:4)||x===(wave%3===0?13:15))&&y>4&&y<19&&y%3!==0)return 1;
+  if(y===(wave%3===1?8:11)&&x>5&&x<14&&x%2===0)return 1;
+  if(y===14&&(x===3||x===4||x===15||x===16))return wave>=4?2:1;
+  if((x*7+y*11)%37===0 && y>2&&y<21)return 1;
+  return 0;
+ }));
+ // keep a corridor to the base; a thin brick barricade protects the eagle
+ for(let y=19;y<21;y++)for(let x=8;x<12;x++)map[y][x]=0;
+ for(let x=8;x<12;x++)map[21][x]=1;
+ // player spawn clear
+ for(let y=20;y<21;y++)for(let x=8;x<12;x++)map[y][x]=0;
+}
+function makeTank(x,y,team='player',kind='scout'){const boss=kind==='boss';return {x,y,dir:'up',team,kind,aiTimer:Math.random()*.3,strafe:Math.random()<.5?-1:1,phase:1,specialCd:1.8,hp:team==='player'?1:(boss?7+Math.floor(wave/5):kind==='heavy'?2+Math.floor(wave/7):1),maxHp:team==='player'?1:(boss?7+Math.floor(wave/5):kind==='heavy'?2+Math.floor(wave/7):1),speed:team==='player'?105+speedBonus:(boss?34:kind==='fast'?82:kind==='heavy'?38:55)+Math.min(25,wave*1.6),fireRate:team==='player'?fireRate:(boss?0.48:kind==='fast'?0.68:kind==='heavy'?1.05:0.9),cd:0,flash:0};}
+function startGame(){wave=1;sector=1;coins=0;score=0;hp=3;baseHp=3;kills=0;missionKills=0;superUnlocked=false;missionBoostClaimed=false;shieldTimer=0;runScrap=0;superAmmo=3;speedBonus=permanent.speed*8;fireRate=0.28;playerDamage=1+permanent.damage;newWave();el('overlay').style.display='none';playing=true;paused=false;last=performance.now();requestAnimationFrame(loop)}
+function newWave(){resetMap();player=makeTank(9.5*T,19.5*T);enemies=[];bullets=[];pickups=[];spawned=0;kills=0;missionKills=0;missionBoostClaimed=false;upgrade=false;updateStats();}
+function updateStats(){el('wave').textContent=wave;el('sector').textContent=sector;el('hp').textContent='♥'.repeat(Math.max(0,hp))+'♡'.repeat(Math.max(0,3-hp));el('basehp').textContent=baseHp;el('coins').textContent=coins;el('score').textContent=score;el('superCount').textContent='×'+superAmmo;el('super').style.display=superUnlocked&&superAmmo>0?'block':'none';el('mission').textContent=Math.min(missionKills,5)+'/5'+(missionBoostClaimed?' ✓':'')}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function drawTank(t){
+ const x=t.x,y=t.y;ctx.save();ctx.translate(x,y);
+ if(t.flash>0&&Math.floor(t.flash*18)%2===0){ctx.restore();return}
+ const player=t.team==='player',boss=t.kind==='boss',base=player?'#ff4fa3':boss?'#b8a0ff':t.kind==='heavy'?'#6f91b8':t.kind==='fast'?'#e56b55':'#e5a84d';
+ // track shadows and segmented treads
+ ctx.fillStyle='#080b12';ctx.fillRect(-13,-12,26,24);ctx.fillStyle='#303746';ctx.fillRect(-12,-11,5,22);ctx.fillRect(7,-11,5,22);
+ ctx.fillStyle='#788092';for(let i=-8;i<=8;i+=5){ctx.fillRect(-12,i,5,2);ctx.fillRect(7,i,5,2)}
+ // armored hull with bevels
+ ctx.fillStyle=base;ctx.fillRect(-9,-10,18,20);ctx.fillStyle=player?'#ff9bc8':boss?'#e0d3ff':'#ffd18a';ctx.fillRect(-7,-9,14,4);ctx.fillStyle=player?'#a82d70':'#604b42';ctx.fillRect(-8,7,16,3);
+ // turret ring, turret and cannon according to facing
+ ctx.fillStyle='#242b3a';ctx.beginPath();ctx.arc(0,0,boss?7:6,0,Math.PI*2);ctx.fill();ctx.fillStyle=player?'#ffd3e6':boss?'#f4edff':'#f3c27b';ctx.fillRect(-5,-5,10,10);
+ ctx.fillStyle='#202838';if(t.dir==='up')ctx.fillRect(-2,-17,4,13);if(t.dir==='down')ctx.fillRect(-2,4,4,13);if(t.dir==='left')ctx.fillRect(-17,-2,13,4);if(t.dir==='right')ctx.fillRect(4,-2,13,4);
+ ctx.fillStyle='#dce5ef';if(t.dir==='up')ctx.fillRect(-1,-16,2,7);if(t.dir==='down')ctx.fillRect(-1,9,2,7);if(t.dir==='left')ctx.fillRect(-16,-1,7,2);if(t.dir==='right')ctx.fillRect(9,-1,7,2);
+ if(boss){ctx.strokeStyle='#e7d8ff';ctx.lineWidth=3;ctx.strokeRect(-16,-16,32,32);ctx.fillStyle='#f4edff';ctx.fillRect(-5,-19,10,4);ctx.fillRect(-5,15,10,4);ctx.fillRect(-19,-5,4,10);ctx.fillRect(15,-5,4,10)}
+ ctx.restore();
+ if(!player&&t.hp<t.maxHp){const bw=boss?42:26;ctx.fillStyle='#241d2c';ctx.fillRect(x-bw/2,y-(boss?25:19),bw,4);ctx.fillStyle=boss?'#c5a6ff':'#ff7474';ctx.fillRect(x-bw/2,y-(boss?25:19),bw*t.hp/t.maxHp,4);if(boss){ctx.fillStyle='#e7d8ff';ctx.font='bold 9px monospace';ctx.fillText('КОМАНДИР • ФАЗА '+t.phase,x-47,y-31)}}
+}
+function draw(){
+ ctx.clearRect(0,0,480,576);rect(0,0,480,576,'#17222a');
+ // subtle arena floor grid
+ ctx.strokeStyle='#22343a';ctx.lineWidth=1;for(let x=0;x<=480;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,576);ctx.stroke()}for(let y=0;y<=576;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(480,y);ctx.stroke()}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=map[y][x],px=x*T,py=y*T;
+  if(v===1){rect(px,py,T,T,colors.brick);rect(px+2,py+2,9,8,colors.brickHi);rect(px+13,py+13,9,8,colors.brickHi);rect(px+10,py,2,T,'#713c3b')}
+  if(v===2){rect(px,py,T,T,colors.steel);rect(px+3,py+3,18,18,'#65758c');rect(px+5,py+5,14,14,'#aab5c5')}
+  if(v===0 && (x+y)%11===0){rect(px+11,py+11,2,2,'#30493c')}
+ }
+ // mission marker
+ ctx.fillStyle='#f6d5e5';ctx.font='bold 11px monospace';ctx.fillText('СЕКТОР '+sector+'  /  ВОЛНА '+wave,10,16);
+ // fortified base: double-headed eagle emblem behind a thin brick barricade
+ rect(9*T,22*T,2*T,T,'#3c3444');rect(9*T+2,22*T+2,44,20,'#d6b66e');
+ ctx.save();ctx.translate(10*T,22*T+12);ctx.fillStyle='#7d1f38';ctx.strokeStyle='#4b1829';ctx.lineWidth=1.5;
+ // heraldic double-headed eagle silhouette
+ ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(-5,-8);ctx.lineTo(-10,-10);ctx.lineTo(-8,-5);ctx.lineTo(-15,-7);ctx.lineTo(-12,-1);ctx.lineTo(-18,1);ctx.lineTo(-10,4);ctx.lineTo(-7,1);ctx.lineTo(-4,7);ctx.lineTo(0,4);ctx.lineTo(4,7);ctx.lineTo(7,1);ctx.lineTo(10,4);ctx.lineTo(18,1);ctx.lineTo(12,-1);ctx.lineTo(15,-7);ctx.lineTo(8,-5);ctx.lineTo(10,-10);ctx.lineTo(5,-8);ctx.closePath();ctx.fill();ctx.fillRect(-2,-11,4,18);ctx.fillRect(-7,7,14,2);ctx.beginPath();ctx.arc(-3,-11,2,0,Math.PI*2);ctx.arc(3,-11,2,0,Math.PI*2);ctx.fill();ctx.restore();
+ // visible thin brick wall in front of the base
+ for(let x=8;x<12;x++){const bx=x*T,by=21*T;rect(bx,by,T,5,'#a94e45');rect(bx+2,by+1,9,3,'#e28b68');rect(bx+13,by+1,9,3,'#e28b68')}
+ if(shieldTimer>0){ctx.strokeStyle='#8de8ff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(player.x,player.y,20,0,Math.PI*2);ctx.stroke();}
+ pickups.forEach(p=>{ctx.fillStyle=colors.gold;ctx.fillRect(p.x-6,p.y-6,12,12);ctx.fillStyle='#5d4020';ctx.font='bold 10px monospace';ctx.fillText(p.type==='coin'?'$':'★',p.x-3,p.y+4)});
+ bullets.forEach(b=>{ctx.fillStyle=b.team==='player'?'#fff0d0':'#ffb84d';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(b.x,b.y,b.team==='player'?3.5:4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0});
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)});ctx.globalAlpha=1;
+ enemies.forEach(drawTank);if(player)drawTank(player);
+}
+function blocked(x,y){
+ let l=Math.floor((x-9)/T),r=Math.floor((x+9)/T),top=Math.floor((y-9)/T),bot=Math.floor((y+9)/T);
+ for(let yy=top;yy<=bot;yy++)for(let xx=l;xx<=r;xx++)if(yy<0||xx<0||yy>=H||xx>=W||map[yy][xx]===2||map[yy][xx]===1)return true;
+ return false;
+}
+function move(t,dir,dt){
+ t.dir=dir;let dx=0,dy=0;if(dir==='up')dy=-1;if(dir==='down')dy=1;if(dir==='left')dx=-1;if(dir==='right')dx=1;
+ let nx=t.x+dx*t.speed*dt,ny=t.y+dy*t.speed*dt;
+ if(!blocked(nx,t.y))t.x=nx;if(!blocked(t.x,ny))t.y=ny;
+}
+function shoot(t,team){if(t.cd>0)return;t.cd=team==='player'?t.fireRate:(t.kind==='boss'?0.58:0.9);
+ let dx=0,dy=0;if(t.dir==='up')dy=-1;if(t.dir==='down')dy=1;if(t.dir==='left')dx=-1;if(t.dir==='right')dx=1;
+ bullets.push({x:t.x+dx*15,y:t.y+dy*15,dx,dy,team,speed:team==='player'?285:165+Math.min(75,wave*4),life:2});
+}
+function fireSuper(){if(!playing||!player||!superUnlocked||superAmmo<=0)return;superAmmo--;let dx=0,dy=0;if(player.dir==='up')dy=-1;if(player.dir==='down')dy=1;if(player.dir==='left')dx=-1;if(player.dir==='right')dx=1;bullets.push({x:player.x+dx*18,y:player.y+dy*18,dx,dy,team:'player',speed:390,life:2.5,super:true});burst(player.x,player.y,'#c7a9ff',12);updateStats()}
+function bossSpecial(e){const dirs=[[0,1],[1,0],[0,-1],[-1,0],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]];for(const [dx,dy] of dirs)bullets.push({x:e.x,y:e.y,dx,dy,team:'enemy',speed:145+wave*2,life:2.2,bossShot:true});burst(e.x,e.y,'#c7a9ff',18)}
+function spawnEnemy(){let spots=[2,9,17],x=spots[Math.floor(Math.random()*spots.length)]*T+12,y=36;if(blocked(x,y))return;let kind='scout';if(wave%5===0&&spawned===0)kind='boss';else {let r=Math.random();kind=r<Math.min(.12+wave*.012,.32)?'heavy':r<.28?'fast':'scout'};enemies.push(makeTank(x,y,'enemy',kind));spawned++}
+function burst(x,y,color,n=12){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,v=25+Math.random()*125;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.25+Math.random()*.45,max:.7,size:2+Math.random()*3,color})}}
+function hitTank(t){burst(t.x,t.y,t.team==='player'?'#ff8ac2':t.kind==='boss'?'#c7a9ff':'#ffc36b',t.kind==='boss'?30:14);shake=.12;if(t.team==='player'){hp--;invuln=1.5; if(hp<=0){gameOver();return}}else{score+=t.kind==='boss'?1200:t.kind==='heavy'?250:100;coins+=t.kind==='boss'?8:1;kills++;missionKills++;if(!superUnlocked&&kills>=3){superUnlocked=true;superAmmo=3;el('super').style.display='block';burst(player.x,player.y,'#c7a9ff',22)}if(!missionBoostClaimed&&missionKills>=5){missionBoostClaimed=true;shieldTimer=8;invuln=Math.max(invuln,8);burst(player.x,player.y,'#8de8ff',28)}if(Math.random()<.22)pickups.push({x:t.x,y:t.y,type:'coin'});}updateStats()}
+function gameOver(reason='ТАНК УНИЧТОЖЕН'){playing=false;runScrap=Math.floor(score/250)+coins+wave*2;permanent.scrap=(permanent.scrap||0)+runScrap;localStorage.setItem('pinkTanksMeta',JSON.stringify(permanent));el('overlay').style.display='flex';el('dialog').innerHTML=`<h1>${reason}</h1><p>Сектор ${sector} • Волна ${wave}<br>Счёт ${score} • Получено деталей: ${runScrap}<br><b>В мастерской: ${permanent.scrap} деталей</b></p><div id="workshop" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0"><button id="buyArmor">БРОНЯ +1<br>30 деталей</button><button id="buyDamage">УРОН +1<br>45 деталей</button><button id="buySpeed">СКОРОСТЬ +8%<br>25 деталей</button><button id="restart" class="primary">НОВЫЙ ЗАЕЗД</button></div>`;
+ const save=()=>localStorage.setItem('pinkTanksMeta',JSON.stringify(permanent));
+ const bind=(id,cost,key)=>{el(id).onclick=()=>{if(permanent.scrap<cost){el(id).textContent='НЕ ХВАТАЕТ ДЕТАЛЕЙ';return}permanent.scrap-=cost;permanent[key]++;save();el(id).textContent='КУПЛЕНО ✓';el('dialog').querySelector('b').textContent='В мастерской: '+permanent.scrap+' деталей';}};
+ bind('buyArmor',30,'armor');bind('buyDamage',45,'damage');bind('buySpeed',25,'speed');el('restart').onclick=startGame}
+function chooseUpgrade(){playing=false;upgrade=true;el('overlay').style.display='flex';el('dialog').innerHTML=`<h1>ВЫБЕРИ УЛУЧШЕНИЕ</h1><p>Волна ${wave} пройдена. Выбери бонус перед следующим боем.</p><div id="upgradeChoices"></div>`;
+ const options=[['БЫСТРЫЙ ЗАРЯД','Стреляй чаще',()=>fireRate=Math.max(0.10,fireRate-0.045)],['УСИЛЕННАЯ БРОНЯ','Восстановить 1 сердце',()=>hp=Math.min(3,hp+1)],['ТУРБО-ДВИЖОК','Быстрее двигайся',()=>speedBonus+=20],['ЗОЛОТОЙ СНАРЯД','+5 монет',()=>coins+=5],['ТЯЖЁЛЫЙ КАЛИБР','Снаряды наносят больше урона',()=>playerDamage++]];
+ options.sort(()=>Math.random()-.5).slice(0,3).forEach(o=>{let b=document.createElement('button');b.className='choice';b.innerHTML=`<b>${o[0]}</b>${o[1]}`;b.onclick=()=>{o[2]();wave++;if(wave>10){wave=1;sector++;coins+=10;score+=1500;}newWave();el('overlay').style.display='none';playing=true;last=performance.now();requestAnimationFrame(loop)};el('upgradeChoices').appendChild(b)});
+}
+function tileOpen(tx,ty){return tx>0&&ty>0&&tx<W-1&&ty<H-1&&map[ty][tx]===0;}
+function pathDirection(t,targetX,targetY){
+ const sx=Math.max(1,Math.min(W-2,Math.floor(t.x/T))),sy=Math.max(1,Math.min(H-2,Math.floor(t.y/T)));
+ const gx=Math.max(1,Math.min(W-2,Math.floor(targetX/T))),gy=Math.max(1,Math.min(H-2,Math.floor(targetY/T)));
+ const q=[[sx,sy,null]],seen=new Set([sx+','+sy]);let found=null,head=0;
+ while(head<q.length&&head<900){const [x,y,first]=q[head++];if(Math.abs(x-gx)+Math.abs(y-gy)<=1){found=first;break;}
+  for(const [dx,dy,d] of [[0,-1,'up'],[1,0,'right'],[0,1,'down'],[-1,0,'left']]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!seen.has(k)&&tileOpen(nx,ny)){seen.add(k);q.push([nx,ny,first||d]);}}
+ }
+ return found;
+}
+function enemyBrain(e,dt){
+ e.aiTimer-=dt;if(e.aiTimer>0)return;e.aiTimer=e.kind==='boss'?.18:e.kind==='fast'?.22:.32;
+ const px=player?player.x:9.5*T,py=player?player.y:21*T;
+ // Different roles: scouts hunt the player, heavies pressure the base, fast units try to flank.
+ let tx=e.kind==='heavy'?10*T:px,ty=e.kind==='heavy'?22.4*T:py;
+ if(e.kind==='fast'){
+  const side=e.strafe;tx=Math.max(30,Math.min(450,px+side*90));ty=Math.max(35,Math.min(510,py-35));
+  if(Math.random()<.18)e.strafe*=-1;
+ }
+ if(e.kind==='boss'){tx=px+Math.sin(performance.now()/700)*70;ty=Math.max(110,py-90);const nextPhase=e.hp/e.maxHp<.32?3:e.hp/e.maxHp<.68?2:1;if(nextPhase!==e.phase){e.phase=nextPhase;burst(e.x,e.y,'#d7c5ff',24);e.specialCd=Math.min(e.specialCd,.5)}e.specialCd-=.18;if(e.specialCd<=0){bossSpecial(e);e.specialCd=e.phase===3?1.25:e.phase===2?1.8:2.5;}}
+ let dir=pathDirection(e,tx,ty);
+ // If aligned with the target, stop advancing and line up a shot.
+ const aligned=Math.abs(e.x-px)<18||Math.abs(e.y-py)<18;
+ if(e.kind!=='heavy'&&aligned&&Math.random()<.65){
+  e.dir=Math.abs(e.x-px)<Math.abs(e.y-py)?(py<e.y?'up':'down'):(px<e.x?'left':'right');
+ } else if(dir){move(e,dir,Math.min(.22,dt*1.7));}
+ else {const dirs=['up','right','down','left'];move(e,dirs[Math.floor(Math.random()*4)],dt);}
+ // Fire when the player/base is in the same lane; otherwise occasional suppressive fire.
+ const targetX=e.kind==='heavy'?10*T:px,targetY=e.kind==='heavy'?22.4*T:py;
+ if(Math.abs(e.x-targetX)<22||Math.abs(e.y-targetY)<22){
+  e.dir=Math.abs(e.x-targetX)<Math.abs(e.y-targetY)?(targetY<e.y?'up':'down'):(targetX<e.x?'left':'right');
+  if(Math.random()<(e.kind==='boss'?.95:.78))shoot(e,'enemy');
+ } else if(Math.random()<.22)shoot(e,'enemy');
+}
+function update(dt){
+ if(moveDir)move(player,moveDir,dt);
+ if((keys[' ']||fireHeld)&&player)shoot(player,'player');
+ if(player.cd>0)player.cd=Math.max(0,player.cd-dt);if(invuln>0)invuln-=dt;if(shieldTimer>0)shieldTimer=Math.max(0,shieldTimer-dt);player.flash=invuln;
+ if(spawned<Math.min(5+wave*2,25)&&enemies.length<Math.min(3+Math.floor(wave/2),7)&&Math.random()<dt*(.85+Math.min(wave*.035,.55)))spawnEnemy();
+ enemies.forEach(e=>{e.cd-=dt;e.flash=Math.max(0,e.flash-dt);enemyBrain(e,dt)});
+ bullets.forEach(b=>{b.x+=b.dx*b.speed*dt;b.y+=b.dy*b.speed*dt;b.life-=dt;let tx=Math.floor(b.x/T),ty=Math.floor(b.y/T);if(tx<0||ty<0||tx>=W||ty>=H||map[ty][tx]===2){b.life=0}else if(map[ty][tx]===1){map[ty][tx]=0;b.life=0}});
+ bullets=bullets.filter(b=>b.life>0);
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vx*=.96;p.vy*=.96});particles=particles.filter(p=>p.life>0);
+ for(let b of bullets){if(b.life<=0)continue;if(b.team==='player'){let e=enemies.find(e=>Math.abs(e.x-b.x)<13&&Math.abs(e.y-b.y)<13);if(e){e.hp-=b.super?playerDamage*5:playerDamage;e.flash=.12;if(!b.super)b.life=0;else{burst(b.x,b.y,'#c7a9ff',5);b.life-=.16}}}else if(player&&Math.abs(player.x-b.x)<13&&Math.abs(player.y-b.y)<13&&invuln<=0){hitTank(player);b.life=0}else if(b.y>22*T-12&&b.x>9*T&&b.x<11*T){baseHp--;b.life=0;burst(10*T,22*T,'#ff4fa3',18);if(baseHp<=0){gameOver('БАЗА УНИЧТОЖЕНА');return}}}
+ enemies=enemies.filter(e=>{if(e.hp<=0){hitTank(e);return false}if(e.kind==='heavy'&&e.y>21*T&&Math.abs(e.x-10*T)<28){baseHp--;e.hp=0;burst(10*T,22*T,'#ff4fa3',16);if(baseHp<=0){gameOver('БАЗА УНИЧТОЖЕНА');return false}}return true});
+ pickups=pickups.filter(p=>{if(Math.abs(player.x-p.x)<18&&Math.abs(player.y-p.y)<18){coins+=2;score+=50;updateStats();return false}return true});
+ if(spawned>=Math.min(5+wave*2,25)&&enemies.length===0)chooseUpgrade();
+ updateStats();
+}
+function loop(ts){if(!playing)return;let dt=Math.min(.04,(ts-last)/1000);last=ts;if(!paused)update(dt);draw();requestAnimationFrame(loop)}
+function setMove(d){moveDir=d}
+const pad=el('stickArea'),stick=el('stick');function joystick(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,dist=Math.hypot(dx,dy),max=r.width*.34,k=Math.min(1,max/(dist||1));stick.style.transform=`translate(${dx*k}px,${dy*k}px)`;if(dist<9){moveDir=null;return}moveDir=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down')}
+pad.addEventListener('pointerdown',e=>{e.preventDefault();stickPointer=e.pointerId;pad.setPointerCapture(e.pointerId);joystick(e)});pad.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer){e.preventDefault();joystick(e)}});function releaseStick(e){if(e.pointerId===stickPointer){stickPointer=null;moveDir=null;stick.style.transform='translate(0,0)'}}pad.addEventListener('pointerup',releaseStick);pad.addEventListener('pointercancel',releaseStick);
+const fb=el('fire');fb.addEventListener('pointerdown',e=>{e.preventDefault();fireHeld=true;fb.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>fb.addEventListener(ev,()=>fireHeld=false));el('super').addEventListener('pointerdown',e=>{e.preventDefault();fireSuper()});
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Shift'&&!e.repeat)fireSuper();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='Escape'&&playing){paused=!paused}});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+el('start').onclick=startGame;
+draw();
+})();
+</script>
+</body></html>
